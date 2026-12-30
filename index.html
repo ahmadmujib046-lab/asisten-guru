@@ -1,0 +1,1372 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Asisten Guru Informatika V3 — SMPN 2 Bangunrejo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+      padding-bottom: 88px;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    .glass-nav {
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid #e2e8f0;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-teal-100 selection:text-teal-900">
+
+  <!-- HEADER UTAMA -->
+  <header class="sticky top-0 z-40 bg-gradient-to-r from-teal-800 via-teal-700 to-emerald-700 text-white shadow-md">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider bg-amber-400 text-slate-900 rounded">Teaching Co-Pilot V3</span>
+          <span id="syncStatusBadge" class="px-2 py-0.5 text-[10px] font-semibold bg-white/15 text-teal-50 rounded-full flex items-center gap-1">
+            <span id="syncDot" class="w-1.5 h-1.5 rounded-full bg-amber-300 animate-pulse"></span>
+            <span id="syncText">Menghubungkan...</span>
+          </span>
+        </div>
+        <h1 class="text-base sm:text-lg font-extrabold tracking-tight mt-0.5">Asisten Guru Informatika</h1>
+        <p class="text-[11px] text-teal-100">SMP Negeri 2 Bangunrejo • Ahmad Mujib Ashari</p>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button onclick="syncFromCloud(true)" title="Sinkronisasi Ulang dari Google Sheets" class="p-2.5 rounded-xl bg-white/15 hover:bg-white/25 active:scale-95 transition">
+          <svg id="syncIcon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- KONTEN UTAMA -->
+  <main class="max-w-3xl mx-auto px-3 sm:px-4 pt-3 space-y-4">
+
+    <!-- ==================== TAB 1: MENGAJAR (CO-PILOT) ==================== -->
+    <section id="tab-mengajar" class="tab-content active space-y-3.5">
+
+      <!-- Pilih Rombel & Status Pointer -->
+      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Pilih Rombel Aktif</span>
+          <button onclick="toggleAbsentMode()" id="btnAbsentMode" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition">
+            🚨 Berhalangan / Piket
+          </button>
+        </div>
+        <div id="classSelectorPills" class="flex gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+      </div>
+
+      <!-- Panel Mode Berhalangan Hadir (Tersembunyi secara default) -->
+      <div id="absentPanel" class="hidden bg-rose-50 border-2 border-rose-200 rounded-2xl p-4 space-y-3 shadow-sm">
+        <div class="flex items-start justify-between">
+          <div>
+            <h3 class="font-extrabold text-rose-900 text-sm">Mode Berhalangan Hadir (Tugas Guru Piket)</h3>
+            <p class="text-xs text-rose-700 mt-0.5">Pointer pertemuan kelas <strong id="absentClassLabel">7A</strong> <strong>TIDAK akan maju</strong> agar materi tatap muka tidak terlewat.</p>
+          </div>
+          <button onclick="toggleAbsentMode()" class="text-xs font-bold text-rose-600 underline">Tutup</button>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-rose-900 mb-1">Alasan Berhalangan</label>
+          <select id="absentReason" onchange="updateAbsentWaPreview()" class="w-full rounded-xl border border-rose-300 bg-white px-3 py-2 text-xs font-semibold">
+            <option value="Tugas Dinas / Rapat MGMP">Tugas Dinas / Rapat MGMP</option>
+            <option value="Sakit / Izin Keluarga">Sakit / Izin Keluarga</option>
+            <option value="Kegiatan Sekolah / Kepanitiaan">Kegiatan Sekolah / Kepanitiaan</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-rose-900 mb-1">Pesan WA Otomatis untuk Guru Piket / Ketua Kelas</label>
+          <textarea id="absentWaText" rows="6" class="w-full rounded-xl border border-rose-300 bg-white p-2.5 text-xs leading-relaxed"></textarea>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="copyText('absentWaText', 'Pesan WA Guru Piket disalin!')" class="py-2.5 px-3 rounded-xl bg-emerald-600 text-white font-bold text-xs shadow hover:bg-emerald-700">
+            📋 Salin Pesan WA
+          </button>
+          <button onclick="saveAbsentSession()" class="py-2.5 px-3 rounded-xl bg-rose-700 text-white font-bold text-xs shadow hover:bg-rose-800">
+            💾 Catat Jurnal (Pointer Tetap)
+          </button>
+        </div>
+      </div>
+
+      <!-- Kartu Informasi Pertemuan Aktif (Berdasarkan Pointer Rombel) -->
+      <div id="activeMeetingCard" class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span id="activePointerBadge" class="px-2.5 py-1 rounded-lg bg-teal-700 text-white font-extrabold text-xs">P1 / 6</span>
+            <span id="activeElemenBadge" class="px-2.5 py-1 rounded-lg bg-teal-50 text-teal-800 border border-teal-200 font-bold text-xs">AD</span>
+          </div>
+          <div class="flex items-center gap-1.5 text-xs">
+            <span class="text-slate-500 font-semibold">Geser Manual:</span>
+            <button onclick="adjustPointerManual(-1)" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-700">-</button>
+            <button onclick="adjustPointerManual(1)" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-700">+</button>
+          </div>
+        </div>
+        <div>
+          <h2 id="activeMeetingTitle" class="text-base sm:text-lg font-extrabold text-slate-900 leading-snug">Memuat topik pertemuan...</h2>
+          <p id="activeMeetingSubtitle" class="text-xs text-slate-500 mt-0.5">-</p>
+        </div>
+      </div>
+
+      <!-- TAHAP 1: PRESENSI SATU KETUK -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <button onclick="toggleAccordion('acc-presensi')" class="w-full px-4 py-3 flex items-center justify-between bg-slate-50/80 hover:bg-slate-100/80 transition">
+          <div class="flex items-center gap-2.5">
+            <span class="w-6 h-6 rounded-full bg-teal-700 text-white font-extrabold text-xs flex items-center justify-center">1</span>
+            <span class="font-bold text-sm text-slate-800">Presensi Satu Ketuk</span>
+          </div>
+          <div id="attendanceSummaryMini" class="text-[11px] font-bold text-teal-700">H: 0 • S: 0 • I: 0 • A: 0</div>
+        </button>
+        <div id="acc-presensi" class="p-3.5 border-t border-slate-100 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-slate-500">Ketuk status jika ada siswa tidak hadir:</span>
+            <button onclick="markAllPresent()" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-teal-50 text-teal-700 border border-teal-200">✓ Semua Hadir</button>
+          </div>
+          <div id="attendanceStudentList" class="space-y-1.5 max-h-72 overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+
+      <!-- TAHAP 2: PENDAHULUAN -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <button onclick="toggleAccordion('acc-pendahuluan')" class="w-full px-4 py-3 flex items-center justify-between bg-slate-50/80 hover:bg-slate-100/80 transition">
+          <div class="flex items-center gap-2.5">
+            <span class="w-6 h-6 rounded-full bg-teal-700 text-white font-extrabold text-xs flex items-center justify-center">2</span>
+            <span class="font-bold text-sm text-slate-800">Pendahuluan & Pemantik</span>
+          </div>
+          <span id="dur1Badge" class="text-xs font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800">10 Menit</span>
+        </button>
+        <div id="acc-pendahuluan" class="p-4 border-t border-slate-100 space-y-3">
+          <div id="textPendahuluan" class="text-xs sm:text-sm text-slate-700 whitespace-pre-line leading-relaxed bg-slate-50 p-3 rounded-xl border border-slate-200/70"></div>
+          <div class="flex items-center justify-between bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+            <span class="text-xs font-bold text-amber-900">⏱ Timer Tahap 2: <span id="timerDisplay1" class="font-mono text-sm">10:00</span></span>
+            <div class="flex gap-1.5">
+              <button onclick="startTimer(1)" class="px-2.5 py-1 rounded-lg bg-amber-500 text-white text-xs font-bold">Mulai</button>
+              <button onclick="resetTimer(1)" class="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-amber-900 text-xs font-bold">Reset</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAHAP 3: KEGIATAN INTI, MATERI & MODE TANPA IFP -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <button onclick="toggleAccordion('acc-inti')" class="w-full px-4 py-3 flex items-center justify-between bg-slate-50/80 hover:bg-slate-100/80 transition">
+          <div class="flex items-center gap-2.5">
+            <span class="w-6 h-6 rounded-full bg-teal-700 text-white font-extrabold text-xs flex items-center justify-center">3</span>
+            <span class="font-bold text-sm text-slate-800">Kegiatan Inti & Sumber Materi</span>
+          </div>
+          <span id="dur3Badge" class="text-xs font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800">60 Menit</span>
+        </button>
+        <div id="acc-inti" class="p-4 border-t border-slate-100 space-y-3.5">
+          <div id="textInti" class="text-xs sm:text-sm text-slate-700 whitespace-pre-line leading-relaxed bg-slate-50 p-3 rounded-xl border border-slate-200/70"></div>
+
+          <!-- Tombol Tautan Materi -->
+          <div id="resourceButtons" class="flex flex-wrap gap-2"></div>
+
+          <!-- Kotak Mode Kelas Tanpa IFP / Proyektor -->
+          <div class="bg-indigo-50/80 border border-indigo-200 rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-indigo-950">📱 Mode Kelas Tanpa IFP (Ringkasan Papan / WA Murid)</span>
+              <button onclick="copyText('boardSummaryBox', 'Ringkasan materi berhasil disalin untuk grup WA kelas!')" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[11px] font-bold hover:bg-indigo-700">
+                📋 Salin ke WA
+              </button>
+            </div>
+            <textarea id="boardSummaryBox" rows="5" class="w-full rounded-lg border border-indigo-200 bg-white p-2.5 text-xs text-slate-800 leading-relaxed"></textarea>
+          </div>
+
+          <div class="flex items-center justify-between bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+            <span class="text-xs font-bold text-amber-900">⏱ Timer Inti: <span id="timerDisplay3" class="font-mono text-sm">60:00</span></span>
+            <div class="flex gap-1.5">
+              <button onclick="startTimer(3)" class="px-2.5 py-1 rounded-lg bg-amber-500 text-white text-xs font-bold">Mulai</button>
+              <button onclick="resetTimer(3)" class="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-amber-900 text-xs font-bold">Reset</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAHAP 4: PENILAIAN CEPAT SESI INI (OPSIONAL) -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <button onclick="toggleAccordion('acc-nilai-cepat')" class="w-full px-4 py-3 flex items-center justify-between bg-slate-50/80 hover:bg-slate-100/80 transition">
+          <div class="flex items-center gap-2.5">
+            <span class="w-6 h-6 rounded-full bg-teal-700 text-white font-extrabold text-xs flex items-center justify-center">4</span>
+            <span class="font-bold text-sm text-slate-800">Penilaian Cepat Sesi Ini (Opsional)</span>
+          </div>
+          <span class="text-[11px] font-semibold text-slate-500">Klik untuk buka</span>
+        </button>
+        <div id="acc-nilai-cepat" class="hidden p-4 border-t border-slate-100 space-y-2.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Judul Tugas / Praktik</label>
+            <input type="text" id="quickTaskTitle" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold" />
+          </div>
+          <div id="quickGradeList" class="space-y-1.5 max-h-60 overflow-y-auto"></div>
+        </div>
+      </div>
+
+      <!-- TAHAP 5: PENUTUP & KEPUTUSAN POINTER -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-4 py-3 bg-slate-50/80 border-b border-slate-100 flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <span class="w-6 h-6 rounded-full bg-teal-700 text-white font-extrabold text-xs flex items-center justify-center">5</span>
+            <span class="font-bold text-sm text-slate-800">Penutup & Keputusan Pertemuan</span>
+          </div>
+          <span id="dur5Badge" class="text-xs font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800">10 Menit</span>
+        </div>
+        <div class="p-4 space-y-3">
+          <div id="textPenutup" class="text-xs sm:text-sm text-slate-700 whitespace-pre-line leading-relaxed bg-slate-50 p-3 rounded-xl border border-slate-200/70"></div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Catatan Refleksi Guru / Keterangan (Opsional)</label>
+            <input type="text" id="teacherNoteInput" placeholder="Contoh: Praktik berjalan lancar, atau Libur Nasional..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+            <button onclick="finishTeachingSession(true)" class="py-3 px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-extrabold text-xs shadow-md active:scale-[0.99] transition">
+              ✅ Selesai & Tuntas (Lanjut Pertemuan +1)
+            </button>
+            <button onclick="finishTeachingSession(false)" class="py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-xs shadow-md active:scale-[0.99] transition">
+              ⏸ Sesi Selesai, Belum Tuntas / Libur (Ulangi)
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: PLAYLIST & JADWAL ==================== -->
+    <section id="tab-playlist" class="tab-content space-y-4">
+
+      <!-- Tracker Pointer Semua Rombel -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="font-extrabold text-sm text-slate-900">Posisi Pertemuan Tiap Rombel (Pointer)</h2>
+            <p class="text-[11px] text-slate-500">Setiap kelas melaju mandiri sesuai ketuntasan tatap muka.</p>
+          </div>
+        </div>
+        <div id="pointerOverviewGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+      </div>
+
+      <!-- Playlist Pertemuan per Jenjang -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex gap-1.5 bg-slate-100 p-1 rounded-xl">
+            <button onclick="setPlaylistGradeFilter('7')" id="btnGrade7" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-teal-700 text-white">Kelas 7</button>
+            <button onclick="setPlaylistGradeFilter('8')" id="btnGrade8" class="px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-600">Kelas 8</button>
+          </div>
+          <button onclick="openPlaylistModal(null)" class="px-3 py-1.5 rounded-xl bg-teal-50 text-teal-800 border border-teal-200 text-xs font-extrabold hover:bg-teal-100">
+            + Tambah Pertemuan
+          </button>
+        </div>
+        <div id="playlistItemsContainer" class="space-y-2.5"></div>
+      </div>
+
+      <!-- Jadwal Mengajar Mingguan -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-2.5">
+        <h3 class="font-extrabold text-sm text-slate-900">Jadwal Mengajar Mingguan (Tanpa Pengunci Bab)</h3>
+        <div id="weeklyScheduleList" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: SISWA & NILAI ==================== -->
+    <section id="tab-siswa" class="tab-content space-y-4">
+
+      <!-- Import CSV & Template -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h2 class="font-extrabold text-sm text-slate-900">Database Siswa & Import CSV</h2>
+            <p class="text-[11px] text-slate-500">Edit di Excel lalu Save As CSV, atau tempel langsung di tab DATA_SISWA Google Sheets.</p>
+          </div>
+          <button onclick="downloadCsvTemplate()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold shrink-0">
+            ⬇ Template CSV
+          </button>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input type="file" id="csvFileInput" accept=".csv,text/csv" onchange="handleCsvUpload(event)" class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-teal-50 file:text-teal-700 hover:file:bg-teal-100 border border-slate-200 rounded-xl p-1" />
+        </div>
+        <div id="csvPreviewBox" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-2">
+          <p id="csvPreviewInfo" class="text-xs font-bold text-amber-900"></p>
+          <button onclick="confirmUploadCsvToCloud()" class="w-full py-2 rounded-xl bg-teal-700 text-white font-bold text-xs shadow">
+            ☁️ Simpan Data Siswa ke Google Sheets
+          </button>
+        </div>
+      </div>
+
+      <!-- Input Nilai Batch per Rombel -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+        <h3 class="font-extrabold text-sm text-slate-900">Input Nilai Tugas / Praktik Kolektif</h3>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 mb-1">Pilih Kelas</label>
+            <select id="gradeInputClassSelect" onchange="renderBatchGradeForm()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold"></select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 mb-1">Pertemuan Ke-</label>
+            <input type="number" id="gradeInputMeetingNum" value="1" min="1" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-500 mb-1">Nama Penilaian / Tugas</label>
+          <input type="text" id="gradeInputTitle" placeholder="Contoh: Praktik 1 - Rumus Excel / Scratch" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold" />
+        </div>
+        <div id="batchGradeStudentList" class="space-y-1.5 max-h-72 overflow-y-auto"></div>
+        <button onclick="submitBatchGrades()" class="w-full py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-extrabold text-xs shadow">
+          💾 Simpan Semua Nilai ke Google Sheets
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: JURNAL & LEGER ==================== -->
+    <section id="tab-jurnal" class="tab-content space-y-4">
+
+      <!-- Riwayat Jurnal Mengajar -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="font-extrabold text-sm text-slate-900">Jurnal Mengajar Otomatis</h2>
+            <p class="text-[11px] text-slate-500">Terekam otomatis setiap sesi KBM selesai.</p>
+          </div>
+          <button onclick="exportJurnalCsv()" class="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold">
+            ⬇ Unduh CSV
+          </button>
+        </div>
+        <div id="journalHistoryList" class="space-y-2 max-h-80 overflow-y-auto"></div>
+      </div>
+
+      <!-- Leger Rapor Semester per Kelas -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="font-extrabold text-sm text-slate-900">Leger Rata-Rata Nilai Semester</h2>
+            <p class="text-[11px] text-slate-500">Rekap otomatis seluruh nilai per siswa.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="legerClassSelect" onchange="renderLegerTable()" class="rounded-xl border border-slate-300 px-2.5 py-1.5 text-xs font-bold"></select>
+            <button onclick="exportLegerCsv()" class="px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-800 border border-indigo-200 text-xs font-bold">
+              ⬇ CSV
+            </button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                <th class="py-2 px-2.5 font-extrabold">No</th>
+                <th class="py-2 px-2.5 font-extrabold">Nama Siswa</th>
+                <th class="py-2 px-2.5 font-extrabold text-center">Jml Tugas</th>
+                <th class="py-2 px-2.5 font-extrabold text-center">Rata-Rata</th>
+              </tr>
+            </thead>
+            <tbody id="legerTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL TAMBAH / EDIT PLAYLIST -->
+  <div id="playlistModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-2 sm:p-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl p-4 sm:p-5 max-h-[90vh] overflow-y-auto space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+        <h3 id="playlistModalTitle" class="font-extrabold text-sm text-slate-900">Edit Pertemuan Playlist</h3>
+        <button onclick="closePlaylistModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
+      </div>
+      <input type="hidden" id="plEditId" />
+      <div class="grid grid-cols-3 gap-2">
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">Jenjang</label>
+          <select id="plEditGrade" class="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-xs font-bold">
+            <option value="7">Kelas 7</option>
+            <option value="8">Kelas 8</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">Pertemuan Ke-</label>
+          <input type="number" id="plEditOrder" min="1" class="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-xs font-bold" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">Elemen</label>
+          <select id="plEditElemen" class="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-xs font-bold">
+            <option value="BK">BK</option>
+            <option value="TIK">TIK</option>
+            <option value="SK">SK</option>
+            <option value="JKI">JKI</option>
+            <option value="AD">AD</option>
+            <option value="AP">AP</option>
+            <option value="DSI">DSI</option>
+            <option value="PLB">PLB</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="block text-[11px] font-bold text-slate-600 mb-1">Judul Topik</label>
+        <input type="text" id="plEditTitle" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold" />
+      </div>
+      <div>
+        <label class="block text-[11px] font-bold text-slate-600 mb-1">Subjudul / Fokus Materi</label>
+        <input type="text" id="plEditSubtitle" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+      </div>
+      <div>
+        <label class="block text-[11px] font-bold text-slate-600 mb-1">Langkah Pendahuluan</label>
+        <textarea id="plEditText1" rows="2" class="w-full rounded-xl border border-slate-300 p-2.5 text-xs"></textarea>
+      </div>
+      <div>
+        <label class="block text-[11px] font-bold text-slate-600 mb-1">Langkah Kegiatan Inti</label>
+        <textarea id="plEditText3" rows="3" class="w-full rounded-xl border border-slate-300 p-2.5 text-xs"></textarea>
+      </div>
+      <div>
+        <label class="block text-[11px] font-bold text-slate-600 mb-1">Ringkasan Kelas Tanpa IFP (Siap Salin WA)</label>
+        <textarea id="plEditBoard" rows="3" class="w-full rounded-xl border border-slate-300 p-2.5 text-xs"></textarea>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">Link PDF</label>
+          <input type="text" id="plEditPdf" class="w-full rounded-xl border border-slate-300 px-2.5 py-1.5 text-xs" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">Link Media HTML</label>
+          <input type="text" id="plEditHtml" class="w-full rounded-xl border border-slate-300 px-2.5 py-1.5 text-xs" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">Link LKPD</label>
+          <input type="text" id="plEditLkpd" class="w-full rounded-xl border border-slate-300 px-2.5 py-1.5 text-xs" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-[11px] font-bold text-slate-600 mb-1">Langkah Penutup</label>
+        <textarea id="plEditText5" rows="2" class="w-full rounded-xl border border-slate-300 p-2.5 text-xs"></textarea>
+      </div>
+      <div>
+        <label class="block text-[11px] font-bold text-slate-600 mb-1">Judul Tugas / Penilaian</label>
+        <input type="text" id="plEditTask" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+      </div>
+      <div class="flex gap-2 pt-2">
+        <button onclick="closePlaylistModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Batal</button>
+        <button onclick="savePlaylistFromModal()" class="flex-1 py-2.5 rounded-xl bg-teal-700 text-white font-extrabold text-xs shadow">💾 Simpan ke Cloud</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFIKASI -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold shadow-xl"></div>
+
+  <!-- NAVIGASI BAWAH LAYAR (FIXED BOTTOM BAR) -->
+  <nav class="glass-nav fixed bottom-0 inset-x-0 z-40 shadow-lg">
+    <div class="max-w-3xl mx-auto grid grid-cols-4 h-16">
+      <button onclick="switchTab('mengajar')" id="nav-mengajar" class="nav-btn flex flex-col items-center justify-center gap-1 text-teal-700 font-extrabold">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+        <span class="text-[10px]">Mengajar</span>
+      </button>
+      <button onclick="switchTab('playlist')" id="nav-playlist" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400 font-semibold">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+        <span class="text-[10px]">Playlist</span>
+      </button>
+      <button onclick="switchTab('siswa')" id="nav-siswa" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400 font-semibold">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        <span class="text-[10px]">Siswa & Nilai</span>
+      </button>
+      <button onclick="switchTab('jurnal')" id="nav-jurnal" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400 font-semibold">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        <span class="text-[10px]">Jurnal & Leger</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    // URL WEB APP GOOGLE APPS SCRIPT ANDA
+    const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycby95tPPSS1fbqLhkjXSQoOKNxlMaVS_IA4I9PZnBX23UCDR_WU-1pxsp9XEcNnJVrrc/exec';
+    const STORAGE_KEY = 'ASISTEN_GURU_V3_CACHE';
+
+    // DATA CADANGAN BAWAAN (JIKA OFFLINE / SHEET MASIH KOSONG)
+    const DEFAULT_STATE = {
+      pointers: [
+        { Kelas: '7A', Jenjang: '7', Posisi_Pertemuan: 1, Catatan_Terakhir: 'Awal Semester Genap' },
+        { Kelas: '7B', Jenjang: '7', Posisi_Pertemuan: 1, Catatan_Terakhir: 'Awal Semester Genap' },
+        { Kelas: '7C', Jenjang: '7', Posisi_Pertemuan: 1, Catatan_Terakhir: 'Awal Semester Genap' },
+        { Kelas: '8A', Jenjang: '8', Posisi_Pertemuan: 1, Catatan_Terakhir: 'Awal Semester Genap' },
+        { Kelas: '8B', Jenjang: '8', Posisi_Pertemuan: 1, Catatan_Terakhir: 'Awal Semester Genap' },
+        { Kelas: '8C', Jenjang: '8', Posisi_Pertemuan: 1, Catatan_Terakhir: 'Awal Semester Genap' }
+      ],
+      playlists: [
+        { ID_Playlist: 'PL_7_1', Jenjang: '7', Urutan: 1, Elemen: 'AD', Judul_Topik: 'Praktik Analisis Data: Pengenalan Lembar Kerja & Rumus Dasar', Subjudul: 'Lanjutan Materi Semester 1 • SUM, AVERAGE, MAX, MIN', Durasi_Pendahuluan: 10, Teks_Pendahuluan: '1. Salam, doa, dan cek kesiapan belajar.\n2. Pemantik: Bagaimana menghitung total nilai 35 siswa tanpa kalkulator satu per satu?', Durasi_Inti: 60, Teks_Inti: '• MEMAHAMI: Mengenal sel, baris, kolom, dan struktur rumus (=).\n• MENGAPLIKASI: Praktik SUM, AVERAGE, MAX, MIN pada tabel nilai.\n• MEREFLEKSI: Bandingkan hitung manual vs rumus.', Ringkasan_Tanpa_IFP: '📌 INFORMATIKA KELAS 7 (PERTEMUAN 1)\nTopik: Rumus Dasar Spreadsheet\n1. Rumus wajib diawali tanda (=).\n2. =SUM(blok_sel) -> Total\n3. =AVERAGE(blok_sel) -> Rata-rata\n4. =MAX / =MIN -> Tertinggi & Terendah', Link_PDF: 'https://buku.kemdikbud.go.id', Link_HTML: '', Link_LKPD: '', Durasi_Penutup: 10, Teks_Penutup: '1. Menyimpulkan aturan penulisan rumus.\n2. Info pertemuan berikutnya.', Judul_Tugas: 'Praktik 1: Rumus Dasar Spreadsheet' },
+        { ID_Playlist: 'PL_8_1', Jenjang: '8', Urutan: 1, Elemen: 'AP', Judul_Topik: 'Eksplorasi Lanjutan Scratch: Variabel & Operator', Subjudul: 'Lanjutan Kisi-Kisi Semester 1 • Skor & Perhitungan Aritmatika', Durasi_Pendahuluan: 10, Teks_Pendahuluan: '1. Salam, doa, dan apresiasi ketuntasan Analisis Data semester lalu.\n2. Pemantik: Bagaimana gim mengingat skor dan nyawa pemain?', Durasi_Inti: 60, Teks_Inti: '• MEMAHAMI: Pembuatan Variabel & blok Operators (+, -, *, /, <, >, =).\n• MENGAPLIKASI: Membuat Kalkulator Sederhana / Penghitung Skor Otomatis.\n• MEREFLEKSI: Uji perubahan variabel di Stage.', Ringkasan_Tanpa_IFP: '📌 INFORMATIKA KELAS 8 (PERTEMUAN 1)\nTopik: Eksplorasi Lanjutan Scratch — Variabel & Operator\n1. Variabel: Wadah nilai yang dapat berubah (Skor, Nyawa).\n2. Set [Skor] to 0 & Change [Skor] by 1.\n3. Operators: Blok hijau hitung & perbandingan.', Link_PDF: 'https://buku.kemdikbud.go.id', Link_HTML: 'https://scratch.mit.edu', Link_LKPD: '', Durasi_Penutup: 10, Teks_Penutup: '1. Menyimpulkan fungsi variabel.\n2. Info pertemuan berikutnya (If-Then-Else).', Judul_Tugas: 'Praktik 1: Variabel & Kalkulator Scratch' }
+      ],
+      jadwal: [
+        { ID_Jadwal: 'JDW_1', Hari: 'Senin', Jam_Ke: '1-2', Waktu_Mulai: '07:30', Waktu_Selesai: '08:50', Kelas: '7A', Lokasi: 'Lab Komputer' },
+        { ID_Jadwal: 'JDW_2', Hari: 'Senin', Jam_Ke: '3-4', Waktu_Mulai: '08:50', Waktu_Selesai: '10:10', Kelas: '7B', Lokasi: 'Lab Komputer' },
+        { ID_Jadwal: 'JDW_3', Hari: 'Selasa', Jam_Ke: '1-2', Waktu_Mulai: '07:30', Waktu_Selesai: '08:50', Kelas: '8A', Lokasi: 'Lab Komputer' },
+        { ID_Jadwal: 'JDW_4', Hari: 'Selasa', Jam_Ke: '3-4', Waktu_Mulai: '08:50', Waktu_Selesai: '10:10', Kelas: '8B', Lokasi: 'Lab Komputer' }
+      ],
+      siswa: [
+        { ID_Siswa: 'DEMO_1', No_Absen: 1, Kelas: '7A', Nama_Siswa: 'Contoh Siswa 7A (Silakan Import CSV)' },
+        { ID_Siswa: 'DEMO_2', No_Absen: 1, Kelas: '8A', Nama_Siswa: 'Contoh Siswa 8A (Silakan Import CSV)' }
+      ],
+      jurnal: [],
+      presensi: [],
+      nilai: []
+    };
+
+    let appState = loadFromCache() || JSON.parse(JSON.stringify(DEFAULT_STATE));
+    let selectedClass = '7A';
+    let playlistGradeFilter = '7';
+    let currentAttendance = {};
+    let parsedCsvRows = [];
+    let timers = { 1: { sec: 600, id: null }, 3: { sec: 3600, id: null } };
+
+    function loadFromCache() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) { return null; }
+    }
+
+    function saveToCache() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (e) {}
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function setSyncBadge(status, text) {
+      const dot = document.getElementById('syncDot');
+      const label = document.getElementById('syncText');
+      label.textContent = text;
+      dot.className = 'w-1.5 h-1.5 rounded-full ' + (
+        status === 'online' ? 'bg-emerald-300' :
+        status === 'syncing' ? 'bg-amber-300 animate-ping' : 'bg-rose-300'
+      );
+    }
+
+    // SINKRONISASI BACA DATA DARI GOOGLE SHEETS (doGet)
+    async function syncFromCloud(manual = false) {
+      setSyncBadge('syncing', 'Sinkronisasi...');
+      const icon = document.getElementById('syncIcon');
+      if (icon) icon.classList.add('animate-spin');
+
+      try {
+        const res = await fetch(WEB_APP_URL);
+        const data = await res.json();
+        if (data && data.status === 'success') {
+          if (data.playlists && data.playlists.length > 0) appState.playlists = data.playlists;
+          if (data.pointers && data.pointers.length > 0) appState.pointers = data.pointers;
+          if (data.jadwal && data.jadwal.length > 0) appState.jadwal = data.jadwal;
+          if (data.siswa && data.siswa.length > 0) appState.siswa = data.siswa;
+          if (data.jurnal) appState.jurnal = data.jurnal;
+          if (data.presensi) appState.presensi = data.presensi;
+          if (data.nilai) appState.nilai = data.nilai;
+
+          saveToCache();
+          renderAll();
+          setSyncBadge('online', 'Terhubung Cloud');
+          if (manual) showToast('Data berhasil disinkronkan dari Google Sheets!');
+        } else {
+          throw new Error('Respon tidak valid');
+        }
+      } catch (err) {
+        setSyncBadge('offline', 'Mode Offline Cache');
+        if (manual) showToast('Gagal terhubung ke internet, memakai cache lokal.');
+      } finally {
+        if (icon) icon.classList.remove('animate-spin');
+      }
+    }
+
+    // KIRIM DATA KE GOOGLE SHEETS (doPost)
+    async function postToCloud(payload) {
+      setSyncBadge('syncing', 'Menyimpan...');
+      try {
+        const res = await fetch(WEB_APP_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        const json = await res.json();
+        setSyncBadge('online', 'Terhubung Cloud');
+        return json;
+      } catch (err) {
+        setSyncBadge('offline', 'Tersimpan Lokal');
+        return { status: 'offline' };
+      }
+    }
+
+    // NAVIGASI TAB BAWAH
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+      document.getElementById('tab-' + tabName).classList.add('active');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.remove('text-teal-700', 'font-extrabold');
+        btn.classList.add('text-slate-400', 'font-semibold');
+      });
+      const activeBtn = document.getElementById('nav-' + tabName);
+      activeBtn.classList.remove('text-slate-400', 'font-semibold');
+      activeBtn.classList.add('text-teal-700', 'font-extrabold');
+
+      if (tabName === 'playlist') renderPlaylistTab();
+      if (tabName === 'siswa') renderSiswaTab();
+      if (tabName === 'jurnal') renderJurnalTab();
+    }
+
+    function toggleAccordion(id) {
+      document.getElementById(id).classList.toggle('hidden');
+    }
+
+    // HELPER DATA ROMBEL & PERTEMUAN AKTIF
+    function getPointerObj(kelas) {
+      let ptr = appState.pointers.find(p => String(p.Kelas).toUpperCase() === String(kelas).toUpperCase());
+      if (!ptr) {
+        ptr = { Kelas: kelas, Jenjang: String(kelas).charAt(0), Posisi_Pertemuan: 1, Catatan_Terakhir: '' };
+        appState.pointers.push(ptr);
+      }
+      return ptr;
+    }
+
+    function getActiveMeetingForClass(kelas) {
+      const ptr = getPointerObj(kelas);
+      const jenjang = String(ptr.Jenjang || kelas.charAt(0));
+      const list = appState.playlists
+        .filter(item => String(item.Jenjang) === jenjang)
+        .sort((a, b) => Number(a.Urutan) - Number(b.Urutan));
+
+      const pos = Number(ptr.Posisi_Pertemuan) || 1;
+      const meeting = list.find(m => Number(m.Urutan) === pos) || list[list.length - 1] || null;
+      return { ptr, list, pos, meeting };
+    }
+
+    function getStudentsForClass(kelas) {
+      return appState.siswa
+        .filter(s => String(s.Kelas).toUpperCase() === String(kelas).toUpperCase())
+        .sort((a, b) => Number(a.No_Absen) - Number(b.No_Absen));
+    }
+
+    // RENDER TAB 1: MENGAJAR
+    function renderTeachingTab() {
+      const pillContainer = document.getElementById('classSelectorPills');
+      pillContainer.innerHTML = '';
+
+      appState.pointers.forEach(p => {
+        const isSelected = String(p.Kelas).toUpperCase() === selectedClass.toUpperCase();
+        const btn = document.createElement('button');
+        btn.className = `px-3.5 py-2 rounded-xl text-xs font-extrabold shrink-0 border transition ${
+          isSelected
+            ? 'bg-teal-700 text-white border-teal-700 shadow-sm'
+            : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+        }`;
+        btn.innerHTML = `${p.Kelas} <span class="ml-1 px-1.5 py-0.5 rounded text-[10px] ${isSelected ? 'bg-white/20 text-white' : 'bg-teal-100 text-teal-800'}">P${p.Posisi_Pertemuan}</span>`;
+        btn.onclick = () => {
+          selectedClass = p.Kelas;
+          currentAttendance = {};
+          renderTeachingTab();
+        };
+        pillContainer.appendChild(btn);
+      });
+
+      const { list, pos, meeting } = getActiveMeetingForClass(selectedClass);
+      document.getElementById('absentClassLabel').textContent = selectedClass;
+
+      if (!meeting) {
+        document.getElementById('activeMeetingTitle').textContent = 'Belum ada playlist untuk jenjang ini.';
+        return;
+      }
+
+      document.getElementById('activePointerBadge').textContent = `P${pos} / ${list.length}`;
+      document.getElementById('activeElemenBadge').textContent = meeting.Elemen || '-';
+      document.getElementById('activeMeetingTitle').textContent = meeting.Judul_Topik || '-';
+      document.getElementById('activeMeetingSubtitle').textContent = meeting.Subjudul || '';
+
+      document.getElementById('dur1Badge').textContent = (meeting.Durasi_Pendahuluan || 10) + ' Menit';
+      document.getElementById('textPendahuluan').textContent = meeting.Teks_Pendahuluan || '-';
+
+      document.getElementById('dur3Badge').textContent = (meeting.Durasi_Inti || 60) + ' Menit';
+      document.getElementById('textInti').textContent = meeting.Teks_Inti || '-';
+      document.getElementById('boardSummaryBox').value = meeting.Ringkasan_Tanpa_IFP || '';
+
+      const resBox = document.getElementById('resourceButtons');
+      resBox.innerHTML = '';
+      if (meeting.Link_PDF) resBox.innerHTML += `<a href="${meeting.Link_PDF}" target="_blank" class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold">📕 Buku Paket PDF</a>`;
+      if (meeting.Link_HTML) resBox.innerHTML += `<a href="${meeting.Link_HTML}" target="_blank" class="px-3 py-1.5 rounded-xl bg-teal-50 text-teal-700 border border-teal-200 text-xs font-bold">💻 Media Interaktif / Scratch</a>`;
+      if (meeting.Link_LKPD) resBox.innerHTML += `<a href="${meeting.Link_LKPD}" target="_blank" class="px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold">📝 Buka LKPD</a>`;
+
+      document.getElementById('dur5Badge').textContent = (meeting.Durasi_Penutup || 10) + ' Menit';
+      document.getElementById('textPenutup').textContent = meeting.Teks_Penutup || '-';
+      document.getElementById('quickTaskTitle').value = meeting.Judul_Tugas || `Tugas P${pos}: ${meeting.Judul_Topik}`;
+
+      timers[1].sec = (Number(meeting.Durasi_Pendahuluan) || 10) * 60;
+      timers[3].sec = (Number(meeting.Durasi_Inti) || 60) * 60;
+      updateTimerUi(1);
+      updateTimerUi(3);
+
+      renderAttendanceList();
+      renderQuickGradeList();
+      updateAbsentWaPreview();
+    }
+
+    function renderAttendanceList() {
+      const students = getStudentsForClass(selectedClass);
+      const container = document.getElementById('attendanceStudentList');
+      const quickContainer = document.getElementById('quickGradeList');
+      container.innerHTML = '';
+      quickContainer.innerHTML = '';
+
+      if (students.length === 0) {
+        container.innerHTML = `<p class="text-xs text-slate-400 italic py-2">Belum ada data siswa di kelas ${selectedClass}. Silakan import CSV di tab Siswa & Nilai.</p>`;
+        updateAttendanceSummary();
+        return;
+      }
+
+      students.forEach((s, i) => {
+        const key = s.ID_Siswa || s.Nama_Siswa;
+        if (!currentAttendance[key]) currentAttendance[key] = 'H';
+        const st = currentAttendance[key];
+
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between bg-slate-50 px-3 py-2 rounded-xl border border-slate-200/70';
+        row.innerHTML = `
+          <div class="truncate pr-2">
+            <span class="text-[11px] font-bold text-slate-400 mr-1.5">${s.No_Absen || i + 1}.</span>
+            <span class="text-xs font-bold text-slate-800">${s.Nama_Siswa}</span>
+          </div>
+          <div class="flex gap-1 shrink-0">
+            ${['H', 'S', 'I', 'A'].map(code => `
+              <button onclick="setStudentStatus('${key}', '${code}')" class="w-7 h-7 rounded-lg text-[11px] font-extrabold transition ${
+                st === code
+                  ? (code === 'H' ? 'bg-emerald-600 text-white' : code === 'S' ? 'bg-amber-500 text-white' : code === 'I' ? 'bg-sky-600 text-white' : 'bg-rose-600 text-white')
+                  : 'bg-white border border-slate-200 text-slate-500'
+              }">${code}</button>
+            `).join('')}
+          </div>
+        `;
+        container.appendChild(row);
+
+        const qRow = document.createElement('div');
+        qRow.className = 'flex items-center justify-between bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200/70';
+        qRow.innerHTML = `
+          <span class="text-xs font-semibold text-slate-800 truncate pr-2">${s.No_Absen || i + 1}. ${s.Nama_Siswa}</span>
+          <input type="number" data-student-id="${key}" data-student-name="${s.Nama_Siswa}" min="0" max="100" placeholder="Nilai" class="quick-grade-input w-20 rounded-lg border border-slate-300 px-2 py-1 text-xs font-bold text-center" />
+        `;
+        quickContainer.appendChild(qRow);
+      });
+
+      updateAttendanceSummary();
+    }
+
+    function setStudentStatus(key, status) {
+      currentAttendance[key] = status;
+      renderAttendanceList();
+    }
+
+    function markAllPresent() {
+      const students = getStudentsForClass(selectedClass);
+      students.forEach(s => { currentAttendance[s.ID_Siswa || s.Nama_Siswa] = 'H'; });
+      renderAttendanceList();
+      showToast('Semua siswa ditandai Hadir (H)');
+    }
+
+    function updateAttendanceSummary() {
+      const students = getStudentsForClass(selectedClass);
+      let c = { H: 0, S: 0, I: 0, A: 0 };
+      students.forEach(s => {
+        const st = currentAttendance[s.ID_Siswa || s.Nama_Siswa] || 'H';
+        c[st] = (c[st] || 0) + 1;
+      });
+      document.getElementById('attendanceSummaryMini').textContent = `H: ${c.H} • S: ${c.S} • I: ${c.I} • A: ${c.A}`;
+      return c;
+    }
+
+    // SELESAI MENGAJAR (MAJUKAN ATAU TAHAN POINTER)
+    async function finishTeachingSession(advancePointer) {
+      const { ptr, list, pos, meeting } = getActiveMeetingForClass(selectedClass);
+      if (!meeting) return;
+
+      const today = new Date().toISOString().split('T')[0];
+      const counts = updateAttendanceSummary();
+      const note = document.getElementById('teacherNoteInput').value.trim();
+      const nextPos = advancePointer ? Math.min(pos + 1, list.length + 1) : pos;
+
+      const students = getStudentsForClass(selectedClass);
+      const presensiList = students.map(s => ({
+        idSiswa: s.ID_Siswa || '',
+        namaSiswa: s.Nama_Siswa,
+        status: currentAttendance[s.ID_Siswa || s.Nama_Siswa] || 'H'
+      }));
+
+      const jurnalEntry = {
+        tanggal: today,
+        kelas: selectedClass,
+        pertemuanKe: pos,
+        elemen: meeting.Elemen,
+        judulTopik: meeting.Judul_Topik,
+        statusKbm: advancePointer ? 'Tuntas (+1)' : 'Belum Tuntas (Ulangi)',
+        hadir: counts.H,
+        sakit: counts.S,
+        izin: counts.I,
+        alfa: counts.A,
+        catatanGuru: note
+      };
+
+      // Update State Lokal Langsung
+      appState.jurnal.unshift({
+        Tanggal: today,
+        Kelas: selectedClass,
+        Pertemuan_Ke: pos,
+        Elemen: meeting.Elemen,
+        Judul_Topik: meeting.Judul_Topik,
+        Status_KBM: jurnalEntry.statusKbm,
+        Hadir: counts.H,
+        Sakit: counts.S,
+        Izin: counts.I,
+        Alfa: counts.A,
+        Catatan_Guru: note
+      });
+
+      if (advancePointer) {
+        ptr.Posisi_Pertemuan = nextPos;
+      }
+
+      // Cek jika ada nilai cepat yang diisi
+      const quickInputs = document.querySelectorAll('.quick-grade-input');
+      const quickGrades = [];
+      const taskTitle = document.getElementById('quickTaskTitle').value.trim() || `Tugas P${pos}`;
+      quickInputs.forEach(inp => {
+        if (inp.value !== '') {
+          quickGrades.push({
+            idSiswa: inp.dataset.studentId,
+            namaSiswa: inp.dataset.studentName,
+            nilai: Number(inp.value)
+          });
+          appState.nilai.push({
+            Tanggal: today,
+            Kelas: selectedClass,
+            Pertemuan_Ke: pos,
+            Nama_Penilaian: taskTitle,
+            ID_Siswa: inp.dataset.studentId,
+            Nama_Siswa: inp.dataset.studentName,
+            Nilai: Number(inp.value)
+          });
+        }
+      });
+
+      saveToCache();
+      document.getElementById('teacherNoteInput').value = '';
+      renderTeachingTab();
+
+      showToast(advancePointer
+        ? `Sesi selesai! ${selectedClass} maju ke Pertemuan ${nextPos}.`
+        : `Jurnal tercatat. ${selectedClass} tetap di Pertemuan ${pos}.`
+      );
+
+      await postToCloud({
+        action: 'SIMPAN_SESI_KBM',
+        jurnal: jurnalEntry,
+        presensiList,
+        advancePointer,
+        nextPertemuan: nextPos
+      });
+
+      if (quickGrades.length > 0) {
+        await postToCloud({
+          action: 'SIMPAN_NILAI_BATCH',
+          tanggal: today,
+          kelas: selectedClass,
+          pertemuanKe: pos,
+          namaPenilaian: taskTitle,
+          nilaiList: quickGrades
+        });
+      }
+    }
+
+    async function adjustPointerManual(delta) {
+      const { ptr, pos } = getActiveMeetingForClass(selectedClass);
+      const newPos = Math.max(1, pos + delta);
+      ptr.Posisi_Pertemuan = newPos;
+      saveToCache();
+      renderTeachingTab();
+      showToast(`Posisi ${selectedClass} diatur ke Pertemuan ${newPos}`);
+      await postToCloud({
+        action: 'UPDATE_POINTER_MANUAL',
+        kelas: selectedClass,
+        nextPertemuan: newPos,
+        catatan: 'Geser manual dari aplikasi'
+      });
+    }
+
+    // MODE BERHALANGAN HADIR
+    function toggleAbsentMode() {
+      const panel = document.getElementById('absentPanel');
+      panel.classList.toggle('hidden');
+      if (!panel.classList.contains('hidden')) updateAbsentWaPreview();
+    }
+
+    function updateAbsentWaPreview() {
+      const { pos, meeting } = getActiveMeetingForClass(selectedClass);
+      const reason = document.getElementById('absentReason').value;
+      const topik = meeting ? meeting.Judul_Topik : 'Informatika';
+      const ringkas = meeting && meeting.Ringkasan_Tanpa_IFP ? meeting.Ringkasan_Tanpa_IFP : '';
+
+      document.getElementById('absentWaText').value =
+        `Assalamu'alaikum Bapak/Ibu Guru Piket,\nMohon izin menginformasikan bahwa hari ini saya berhalangan hadir mengajar Informatika di *Kelas ${selectedClass}* dikarenakan *${reason}*.\n\nMohon bantuan untuk menyampaikan tugas mandiri berikut kepada siswa (Materi Pertemuan ${pos}: ${topik}):\n\n${ringkas}\n\nCatatan: Siswa merangkum materi di buku catatan Informatika dan dikumpulkan pada pertemuan berikutnya. Terima kasih banyak atas bantuannya.`;
+    }
+
+    async function saveAbsentSession() {
+      const { pos, meeting } = getActiveMeetingForClass(selectedClass);
+      const today = new Date().toISOString().split('T')[0];
+      const reason = document.getElementById('absentReason').value;
+
+      appState.jurnal.unshift({
+        Tanggal: today,
+        Kelas: selectedClass,
+        Pertemuan_Ke: pos,
+        Elemen: meeting ? meeting.Elemen : '-',
+        Judul_Topik: meeting ? meeting.Judul_Topik : '-',
+        Status_KBM: 'Berhalangan (Piket)',
+        Hadir: 0, Sakit: 0, Izin: 0, Alfa: 0,
+        Catatan_Guru: reason
+      });
+      saveToCache();
+      toggleAbsentMode();
+      showToast(`Jurnal berhalangan dicatat. Pointer ${selectedClass} tetap di P${pos}.`);
+
+      await postToCloud({
+        action: 'SIMPAN_SESI_KBM',
+        jurnal: {
+          tanggal: today,
+          kelas: selectedClass,
+          pertemuanKe: pos,
+          elemen: meeting ? meeting.Elemen : '-',
+          judulTopik: meeting ? meeting.Judul_Topik : '-',
+          statusKbm: 'Berhalangan (Piket)',
+          hadir: 0, sakit: 0, izin: 0, alfa: 0,
+          catatanGuru: reason
+        },
+        presensiList: [],
+        advancePointer: false,
+        nextPertemuan: pos
+      });
+    }
+
+    // TIMER TAHAP MENGAJAR
+    function startTimer(stage) {
+      if (timers[stage].id) return;
+      timers[stage].id = setInterval(() => {
+        if (timers[stage].sec > 0) {
+          timers[stage].sec--;
+          updateTimerUi(stage);
+        } else {
+          clearInterval(timers[stage].id);
+          timers[stage].id = null;
+          showToast(`Waktu Tahap ${stage} selesai!`);
+        }
+      }, 1000);
+    }
+
+    function resetTimer(stage) {
+      clearInterval(timers[stage].id);
+      timers[stage].id = null;
+      const { meeting } = getActiveMeetingForClass(selectedClass);
+      const mins = stage === 1 ? (meeting?.Durasi_Pendahuluan || 10) : (meeting?.Durasi_Inti || 60);
+      timers[stage].sec = Number(mins) * 60;
+      updateTimerUi(stage);
+    }
+
+    function updateTimerUi(stage) {
+      const m = String(Math.floor(timers[stage].sec / 60)).padStart(2, '0');
+      const s = String(timers[stage].sec % 60).padStart(2, '0');
+      const el = document.getElementById('timerDisplay' + stage);
+      if (el) el.textContent = `${m}:${s}`;
+    }
+
+    // RENDER TAB 2: PLAYLIST & JADWAL
+    function renderPlaylistTab() {
+      const grid = document.getElementById('pointerOverviewGrid');
+      grid.innerHTML = '';
+      appState.pointers.forEach(p => {
+        grid.innerHTML += `
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+            <div>
+              <span class="text-xs font-extrabold text-slate-900">Kelas ${p.Kelas}</span>
+              <p class="text-[11px] text-teal-700 font-bold">Aktif: Pertemuan ${p.Posisi_Pertemuan}</p>
+            </div>
+            <button onclick="selectedClass='${p.Kelas}'; switchTab('mengajar'); renderTeachingTab();" class="px-2.5 py-1 rounded-lg bg-teal-700 text-white text-[10px] font-bold">Buka</button>
+          </div>
+        `;
+      });
+
+      const listBox = document.getElementById('playlistItemsContainer');
+      listBox.innerHTML = '';
+      const filtered = appState.playlists
+        .filter(item => String(item.Jenjang) === playlistGradeFilter)
+        .sort((a, b) => Number(a.Urutan) - Number(b.Urutan));
+
+      filtered.forEach(item => {
+        listBox.innerHTML += `
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-start justify-between gap-2">
+            <div class="space-y-1">
+              <div class="flex items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded bg-teal-700 text-white text-[10px] font-extrabold">P${item.Urutan}</span>
+                <span class="px-2 py-0.5 rounded bg-teal-100 text-teal-800 text-[10px] font-bold">${item.Elemen}</span>
+              </div>
+              <h4 class="text-xs sm:text-sm font-extrabold text-slate-900">${item.Judul_Topik}</h4>
+              <p class="text-[11px] text-slate-500">${item.Subjudul || ''}</p>
+            </div>
+            <button onclick="openPlaylistModal('${item.ID_Playlist}')" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold text-slate-700 shrink-0">Edit</button>
+          </div>
+        `;
+      });
+
+      const schedBox = document.getElementById('weeklyScheduleList');
+      schedBox.innerHTML = '';
+      appState.jadwal.forEach(j => {
+        schedBox.innerHTML += `
+          <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+            <div>
+              <span class="font-extrabold text-slate-800">${j.Hari}</span>
+              <span class="text-slate-500 ml-1.5">Jam ${j.Jam_Ke} (${j.Waktu_Mulai}-${j.Waktu_Selesai})</span>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-lg bg-teal-100 text-teal-900 font-extrabold">Kelas ${j.Kelas}</span>
+          </div>
+        `;
+      });
+    }
+
+    function setPlaylistGradeFilter(grade) {
+      playlistGradeFilter = grade;
+      document.getElementById('btnGrade7').className = grade === '7' ? 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-teal-700 text-white' : 'px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-600';
+      document.getElementById('btnGrade8').className = grade === '8' ? 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-teal-700 text-white' : 'px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-600';
+      renderPlaylistTab();
+    }
+
+    function openPlaylistModal(id) {
+      const modal = document.getElementById('playlistModal');
+      modal.classList.remove('hidden');
+      if (id) {
+        const item = appState.playlists.find(p => p.ID_Playlist === id);
+        document.getElementById('playlistModalTitle').textContent = 'Edit Pertemuan Playlist';
+        document.getElementById('plEditId').value = item.ID_Playlist;
+        document.getElementById('plEditGrade').value = item.Jenjang;
+        document.getElementById('plEditOrder').value = item.Urutan;
+        document.getElementById('plEditElemen').value = item.Elemen;
+        document.getElementById('plEditTitle').value = item.Judul_Topik;
+        document.getElementById('plEditSubtitle').value = item.Subjudul || '';
+        document.getElementById('plEditText1').value = item.Teks_Pendahuluan || '';
+        document.getElementById('plEditText3').value = item.Teks_Inti || '';
+        document.getElementById('plEditBoard').value = item.Ringkasan_Tanpa_IFP || '';
+        document.getElementById('plEditPdf').value = item.Link_PDF || '';
+        document.getElementById('plEditHtml').value = item.Link_HTML || '';
+        document.getElementById('plEditLkpd').value = item.Link_LKPD || '';
+        document.getElementById('plEditText5').value = item.Teks_Penutup || '';
+        document.getElementById('plEditTask').value = item.Judul_Tugas || '';
+      } else {
+        document.getElementById('playlistModalTitle').textContent = 'Tambah Pertemuan Baru';
+        document.getElementById('plEditId').value = '';
+        document.getElementById('plEditGrade').value = playlistGradeFilter;
+        const count = appState.playlists.filter(p => String(p.Jenjang) === playlistGradeFilter).length;
+        document.getElementById('plEditOrder').value = count + 1;
+        document.getElementById('plEditElemen').value = 'AP';
+        document.getElementById('plEditTitle').value = '';
+        document.getElementById('plEditSubtitle').value = '';
+        document.getElementById('plEditText1').value = '';
+        document.getElementById('plEditText3').value = '';
+        document.getElementById('plEditBoard').value = '';
+        document.getElementById('plEditPdf').value = '';
+        document.getElementById('plEditHtml').value = '';
+        document.getElementById('plEditLkpd').value = '';
+        document.getElementById('plEditText5').value = '';
+        document.getElementById('plEditTask').value = '';
+      }
+    }
+
+    function closePlaylistModal() {
+      document.getElementById('playlistModal').classList.add('hidden');
+    }
+
+    async function savePlaylistFromModal() {
+      const id = document.getElementById('plEditId').value || ('PL_' + document.getElementById('plEditGrade').value + '_' + Date.now());
+      const itemObj = {
+        id,
+        jenjang: document.getElementById('plEditGrade').value,
+        urutan: Number(document.getElementById('plEditOrder').value),
+        elemen: document.getElementById('plEditElemen').value,
+        judulTopik: document.getElementById('plEditTitle').value.trim(),
+        subjudul: document.getElementById('plEditSubtitle').value.trim(),
+        durasiPendahuluan: 10,
+        teksPendahuluan: document.getElementById('plEditText1').value,
+        durasiInti: 60,
+        teksInti: document.getElementById('plEditText3').value,
+        ringkasanTanpaIfp: document.getElementById('plEditBoard').value,
+        linkPdf: document.getElementById('plEditPdf').value.trim(),
+        linkHtml: document.getElementById('plEditHtml').value.trim(),
+        linkLkpd: document.getElementById('plEditLkpd').value.trim(),
+        durasiPenutup: 10,
+        teksPenutup: document.getElementById('plEditText5').value,
+        judulTugas: document.getElementById('plEditTask').value.trim()
+      };
+
+      if (!itemObj.judulTopik) return showToast('Judul topik wajib diisi!');
+
+      const existingIdx = appState.playlists.findIndex(p => p.ID_Playlist === id);
+      const localFormat = {
+        ID_Playlist: itemObj.id,
+        Jenjang: itemObj.jenjang,
+        Urutan: itemObj.urutan,
+        Elemen: itemObj.elemen,
+        Judul_Topik: itemObj.judulTopik,
+        Subjudul: itemObj.subjudul,
+        Durasi_Pendahuluan: 10,
+        Teks_Pendahuluan: itemObj.teksPendahuluan,
+        Durasi_Inti: 60,
+        Teks_Inti: itemObj.teksInti,
+        Ringkasan_Tanpa_IFP: itemObj.ringkasanTanpaIfp,
+        Link_PDF: itemObj.linkPdf,
+        Link_HTML: itemObj.linkHtml,
+        Link_LKPD: itemObj.linkLkpd,
+        Durasi_Penutup: 10,
+        Teks_Penutup: itemObj.teksPenutup,
+        Judul_Tugas: itemObj.judulTugas
+      };
+
+      if (existingIdx >= 0) appState.playlists[existingIdx] = localFormat;
+      else appState.playlists.push(localFormat);
+
+      saveToCache();
+      closePlaylistModal();
+      renderPlaylistTab();
+      renderTeachingTab();
+      showToast('Playlist pertemuan disimpan!');
+
+      await postToCloud({ action: 'SIMPAN_PLAYLIST_ITEM', item: itemObj });
+    }
+
+    // RENDER TAB 3: SISWA & NILAI
+    function renderSiswaTab() {
+      const sel = document.getElementById('gradeInputClassSelect');
+      sel.innerHTML = appState.pointers.map(p => `<option value="${p.Kelas}">${p.Kelas}</option>`).join('');
+      renderBatchGradeForm();
+    }
+
+    function downloadCsvTemplate() {
+      const csv = "No;Kelas;Nama_Siswa\n1;7A;Ahmad Fauzi\n2;7A;Siti Aminah\n1;8A;Budi Santoso\n";
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'Template_Siswa_SMPN2_Bangunrejo.csv';
+      a.click();
+    }
+
+    function handleCsvUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        const lines = evt.target.result.split(/\r?\n/).filter(l => l.trim() !== '');
+        parsedCsvRows = [];
+        for (let i = 1; i < lines.length; i++) {
+          const sep = lines[i].includes(';') ? ';' : ',';
+          const cols = lines[i].split(sep).map(c => c.trim().replace(/^"|"$/g, ''));
+          if (cols.length >= 3 && cols[2]) {
+            parsedCsvRows.push({ noAbsen: cols[0], kelas: cols[1].toUpperCase(), namaSiswa: cols[2] });
+          }
+        }
+        document.getElementById('csvPreviewBox').classList.remove('hidden');
+        document.getElementById('csvPreviewInfo').textContent = `Siap mengimpor ${parsedCsvRows.length} siswa dari file CSV.`;
+      };
+      reader.readAsText(file);
+    }
+
+    async function confirmUploadCsvToCloud() {
+      if (parsedCsvRows.length === 0) return;
+      parsedCsvRows.forEach((s, idx) => {
+        appState.siswa.push({
+          ID_Siswa: 'SIS_' + Date.now() + '_' + idx,
+          No_Absen: s.noAbsen,
+          Kelas: s.kelas,
+          Nama_Siswa: s.namaSiswa
+        });
+      });
+      saveToCache();
+      document.getElementById('csvPreviewBox').classList.add('hidden');
+      renderTeachingTab();
+      renderSiswaTab();
+      showToast(`${parsedCsvRows.length} siswa berhasil ditambahkan!`);
+
+      await postToCloud({ action: 'IMPORT_SISWA_CSV', siswaList: parsedCsvRows });
+      parsedCsvRows = [];
+    }
+
+    function renderBatchGradeForm() {
+      const kelas = document.getElementById('gradeInputClassSelect').value;
+      const students = getStudentsForClass(kelas);
+      const box = document.getElementById('batchGradeStudentList');
+      box.innerHTML = '';
+
+      if (students.length === 0) {
+        box.innerHTML = `<p class="text-xs text-slate-400 italic">Belum ada siswa di kelas ${kelas}.</p>`;
+        return;
+      }
+
+      students.forEach((s, i) => {
+        box.innerHTML += `
+          <div class="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-xl border border-slate-200/70">
+            <span class="text-xs font-bold text-slate-800">${s.No_Absen || i + 1}. ${s.Nama_Siswa}</span>
+            <input type="number" data-id="${s.ID_Siswa || ''}" data-name="${s.Nama_Siswa}" min="0" max="100" placeholder="0-100" class="batch-score-input w-20 rounded-lg border border-slate-300 px-2 py-1 text-xs font-bold text-center" />
+          </div>
+        `;
+      });
+    }
+
+    async function submitBatchGrades() {
+      const kelas = document.getElementById('gradeInputClassSelect').value;
+      const pNum = Number(document.getElementById('gradeInputMeetingNum').value) || 1;
+      const title = document.getElementById('gradeInputTitle').value.trim();
+      if (!title) return showToast('Isi nama penilaian terlebih dahulu!');
+
+      const today = new Date().toISOString().split('T')[0];
+      const list = [];
+      document.querySelectorAll('.batch-score-input').forEach(inp => {
+        if (inp.value !== '') {
+          list.push({ idSiswa: inp.dataset.id, namaSiswa: inp.dataset.name, nilai: Number(inp.value) });
+          appState.nilai.push({
+            Tanggal: today,
+            Kelas: kelas,
+            Pertemuan_Ke: pNum,
+            Nama_Penilaian: title,
+            ID_Siswa: inp.dataset.id,
+            Nama_Siswa: inp.dataset.name,
+            Nilai: Number(inp.value)
+          });
+        }
+      });
+
+      if (list.length === 0) return showToast('Isi minimal satu nilai siswa.');
+      saveToCache();
+      showToast(`${list.length} nilai berhasil disimpan!`);
+
+      await postToCloud({
+        action: 'SIMPAN_NILAI_BATCH',
+        tanggal: today,
+        kelas,
+        pertemuanKe: pNum,
+        namaPenilaian: title,
+        nilaiList: list
+      });
+    }
+
+    // RENDER TAB 4: JURNAL & LEGER
+    function renderJurnalTab() {
+      const jBox = document.getElementById('journalHistoryList');
+      jBox.innerHTML = '';
+
+      if (appState.jurnal.length === 0) {
+        jBox.innerHTML = `<p class="text-xs text-slate-400 italic">Belum ada riwayat jurnal mengajar.</p>`;
+      } else {
+        appState.jurnal.forEach(j => {
+          const tgl = String(j.Tanggal).split('T')[0];
+          jBox.innerHTML += `
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold text-slate-500">${tgl} • Kelas ${j.Kelas} (P${j.Pertemuan_Ke})</span>
+                <span class="px-2 py-0.5 rounded text-[10px] font-extrabold ${
+                  String(j.Status_KBM).includes('Tuntas (+1)') ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                }">${j.Status_KBM}</span>
+              </div>
+              <p class="text-xs font-extrabold text-slate-900">${j.Judul_Topik}</p>
+              <p class="text-[11px] text-slate-600">H:${j.Hadir} S:${j.Sakit} I:${j.Izin} A:${j.Alfa} ${j.Catatan_Guru ? '• ' + j.Catatan_Guru : ''}</p>
+            </div>
+          `;
+        });
+      }
+
+      const sel = document.getElementById('legerClassSelect');
+      if (sel.options.length === 0) {
+        sel.innerHTML = appState.pointers.map(p => `<option value="${p.Kelas}">${p.Kelas}</option>`).join('');
+      }
+      renderLegerTable();
+    }
+
+    function renderLegerTable() {
+      const kelas = document.getElementById('legerClassSelect').value || '7A';
+      const students = getStudentsForClass(kelas);
+      const tbody = document.getElementById('legerTableBody');
+      tbody.innerHTML = '';
+
+      students.forEach((s, i) => {
+        const grades = appState.nilai.filter(n =>
+          String(n.Kelas).toUpperCase() === kelas.toUpperCase() &&
+          String(n.Nama_Siswa).toLowerCase() === String(s.Nama_Siswa).toLowerCase()
+        );
+        const avg = grades.length > 0
+          ? (grades.reduce((sum, g) => sum + Number(g.Nilai), 0) / grades.length).toFixed(1)
+          : '-';
+
+        tbody.innerHTML += `
+          <tr>
+            <td class="py-2 px-2.5 text-slate-500 font-bold">${s.No_Absen || i + 1}</td>
+            <td class="py-2 px-2.5 font-bold text-slate-800">${s.Nama_Siswa}</td>
+            <td class="py-2 px-2.5 text-center font-semibold text-slate-600">${grades.length}</td>
+            <td class="py-2 px-2.5 text-center font-extrabold text-teal-700">${avg}</td>
+          </tr>
+        `;
+      });
+    }
+
+    function exportJurnalCsv() {
+      let csv = "Tanggal;Kelas;Pertemuan;Elemen;Topik;Status;Hadir;Sakit;Izin;Alfa;Catatan\n";
+      appState.jurnal.forEach(j => {
+        csv += `${String(j.Tanggal).split('T')[0]};${j.Kelas};${j.Pertemuan_Ke};${j.Elemen};"${j.Judul_Topik}";${j.Status_KBM};${j.Hadir};${j.Sakit};${j.Izin};${j.Alfa};"${j.Catatan_Guru || ''}"\n`;
+      });
+      downloadTextFile(csv, 'Jurnal_Mengajar_Informatika.csv');
+    }
+
+    function exportLegerCsv() {
+      const kelas = document.getElementById('legerClassSelect').value || '7A';
+      const students = getStudentsForClass(kelas);
+      let csv = "No;Kelas;Nama_Siswa;Jumlah_Nilai;Rata_Rata\n";
+      students.forEach((s, i) => {
+        const grades = appState.nilai.filter(n => String(n.Kelas).toUpperCase() === kelas.toUpperCase() && n.Nama_Siswa === s.Nama_Siswa);
+        const avg = grades.length > 0 ? (grades.reduce((sum, g) => sum + Number(g.Nilai), 0) / grades.length).toFixed(1) : '0';
+        csv += `${s.No_Absen || i + 1};${kelas};"${s.Nama_Siswa}";${grades.length};${avg}\n`;
+      });
+      downloadTextFile(csv, `Leger_Nilai_${kelas}.csv`);
+    }
+
+    function downloadTextFile(content, filename) {
+      const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+    }
+
+    function copyText(elementId, successMsg) {
+      const el = document.getElementById(elementId);
+      navigator.clipboard.writeText(el.value).then(() => showToast(successMsg));
+    }
+
+    function renderAll() {
+      renderTeachingTab();
+      renderPlaylistTab();
+      renderSiswaTab();
+      renderJurnalTab();
+    }
+
+    // INISIALISASI SAAT HALAMAN DIBUKA
+    window.addEventListener('DOMContentLoaded', () => {
+      renderAll();
+      syncFromCloud(false);
+    });
+  </script>
+</body>
+</html>
